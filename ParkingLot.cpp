@@ -5,25 +5,48 @@
 #include <list>
 #include <string>
 #include <algorithm>
+#include <ctime>
+#include <iomanip>
+#include <sstream>
 
 using namespace std;
+
+struct QueueEntry {
+    string licensePlate;
+    time_t entryTime;
+    time_t exitTime;
+    
+    QueueEntry(string plate = "", time_t entry = 0, time_t exit = 0)
+        : licensePlate(plate), entryTime(entry), exitTime(exit) {}
+};
 
 struct Car {
     string licensePlate;
     int floorNumber;
     int position;
+    time_t entryTime;
+    time_t exitTime;
     
-    Car(string plate = "", int floor = -1, int pos = -1)
-        : licensePlate(plate), floorNumber(floor), position(pos) {}
+    Car(string plate = "", int floor = -1, int pos = -1, time_t entry = 0, time_t exit = 0)
+        : licensePlate(plate), floorNumber(floor), position(pos), entryTime(entry), exitTime(exit) {}
 };
 
 class ParkingLot {
 private:
     int maxCarsPerFloor;
     vector<stack<string>> floors;  // Dynamic array of stacks for each floor
-    queue<string> entryQueue;      // Queue for cars entering
+    vector<QueueEntry> entryQueue;      // Record of all cars with entry/exit time (permanent log)
     list<string> overflowWaitlist; // Linked list for overflow
     vector<Car> carDetails;        // Dynamic array maintaining car details
+    
+    // Helper to format time
+    string formatTime(time_t t) {
+        if (t == 0) return "N/A";
+        char buffer[80];
+        struct tm* timeinfo = localtime(&t);
+        strftime(buffer, sizeof(buffer), "%Y-%m-%d %H:%M:%S", timeinfo);
+        return string(buffer);
+    }
 
     // Recompute all car details to keep floor/position accurate after moves.
     void rebuildCarDetails() {
@@ -37,7 +60,15 @@ private:
             }
             reverse(cars.begin(), cars.end()); // bottom to top
             for (int pos = 0; pos < cars.size(); pos++) {
-                carDetails.push_back(Car(cars[pos], i, pos));
+                // Find entry time from permanent entry queue record
+                time_t entryTime = 0;
+                for (const auto& entry : entryQueue) {
+                    if (entry.licensePlate == cars[pos] && entry.exitTime == 0) {
+                        entryTime = entry.entryTime;
+                        break;
+                    }
+                }
+                carDetails.push_back(Car(cars[pos], i, pos, entryTime, 0));
             }
         }
     }
@@ -69,40 +100,34 @@ public:
     
     // Add a car to the parking lot
     void addCar(string licensePlate) {
-        entryQueue.push(licensePlate);
-        // Do not auto-park; keep arrival order visible in the entry queue.
-    }
-    
-    // Process entry queue and park cars
-    void parkCarsFromQueue() {
-        while (!entryQueue.empty()) {
-            int floorNum = findAvailableFloor();
-            
-            if (floorNum != -1) {
-                string car = entryQueue.front();
-                entryQueue.pop();
-                
-                floors[floorNum].push(car);
-                
-                cout << "Car " << car << " parked on Floor " << (floorNum + 1) << endl;
-            } else {
-                // Parking lot full, move remaining queue to overflow
-                while (!entryQueue.empty()) {
-                    string car = entryQueue.front();
-                    entryQueue.pop();
-                    overflowWaitlist.push_back(car);
-                    cout << "Car " << car << " added to overflow waitlist." << endl;
-                }
-            }
+        time_t entryTime = time(nullptr);
+        entryQueue.push_back(QueueEntry(licensePlate, entryTime, 0));
+        cout << "Car " << licensePlate << " entered queue at " << formatTime(entryTime) << endl;
+        
+        // Try to park immediately
+        int floorNum = findAvailableFloor();
+        if (floorNum != -1) {
+            floors[floorNum].push(licensePlate);
+            carDetails.push_back(Car(licensePlate, floorNum, floors[floorNum].size() - 1, entryTime, 0));
+            cout << "Car " << licensePlate << " parked on Floor " << (floorNum + 1) << endl;
+        } else {
+            overflowWaitlist.push_back(licensePlate);
+            cout << "Car " << licensePlate << " added to overflow waitlist (parking full)." << endl;
         }
-
-        // Refresh car details after any parking changes.
-        rebuildCarDetails();
     }
     
     // Remove a car from the parking lot
     void removeCar(string licensePlate) {
         bool found = false;
+        time_t exitTime = time(nullptr);
+        
+        // Update exit time in entry queue record
+        for (auto& entry : entryQueue) {
+            if (entry.licensePlate == licensePlate && entry.exitTime == 0) {
+                entry.exitTime = exitTime;
+                break;
+            }
+        }
         
         // Search for car in floors
         for (int i = 0; i < floors.size(); i++) {
@@ -114,7 +139,26 @@ public:
                 
                 if (car == licensePlate) {
                     found = true;
-                    cout << "Car " << licensePlate << " removed from Floor " << (i + 1) << endl;
+                    
+                    // Find car details to show entry/exit times
+                    for (auto& carDetail : carDetails) {
+                        if (carDetail.licensePlate == licensePlate) {
+                            carDetail.exitTime = exitTime;
+                            cout << "Car " << licensePlate << " removed from Floor " << (i + 1) << endl;
+                            cout << "  Entry Time: " << formatTime(carDetail.entryTime) << endl;
+                            cout << "  Exit Time:  " << formatTime(exitTime) << endl;
+                            
+                            // Calculate duration
+                            if (carDetail.entryTime > 0) {
+                                double duration = difftime(exitTime, carDetail.entryTime);
+                                int hours = (int)duration / 3600;
+                                int minutes = ((int)duration % 3600) / 60;
+                                int seconds = (int)duration % 60;
+                                cout << "  Duration: " << hours << "h " << minutes << "m " << seconds << "s" << endl;
+                            }
+                            break;
+                        }
+                    }
                 } else {
                     tempStack.push(car);
                 }
@@ -138,8 +182,14 @@ public:
         if (!overflowWaitlist.empty()) {
             string waitingCar = overflowWaitlist.front();
             overflowWaitlist.pop_front();
-            entryQueue.push(waitingCar);
-            parkCarsFromQueue();
+            
+            int floorNum = findAvailableFloor();
+            if (floorNum != -1) {
+                time_t newEntryTime = time(nullptr);
+                floors[floorNum].push(waitingCar);
+                carDetails.push_back(Car(waitingCar, floorNum, floors[floorNum].size() - 1, newEntryTime, 0));
+                cout << "Car " << waitingCar << " moved from overflow and parked on Floor " << (floorNum + 1) << endl;
+            }
         }
 
         // Refresh car details after removal (and any subsequent parking).
@@ -158,9 +208,15 @@ public:
             while (!overflowWaitlist.empty()) {
                 string car = overflowWaitlist.front();
                 overflowWaitlist.pop_front();
-                entryQueue.push(car);
+                
+                int floorNum = findAvailableFloor();
+                if (floorNum != -1) {
+                    time_t parkTime = time(nullptr);
+                    floors[floorNum].push(car);
+                    carDetails.push_back(Car(car, floorNum, floors[floorNum].size() - 1, parkTime, 0));
+                    cout << "Car " << car << " moved from overflow and parked on Floor " << (floorNum + 1) << endl;
+                }
             }
-            parkCarsFromQueue();
         }
     }
     
@@ -194,17 +250,26 @@ public:
         }
         
         // Display entry queue
-        cout << "\nEntry Queue (" << entryQueue.size() << " cars): ";
+        cout << "\nEntry/Exit Record (" << entryQueue.size() << " total cars): ";
         if (entryQueue.empty()) {
             cout << "Empty";
         } else {
-            queue<string> tempQueue = entryQueue;
-            while (!tempQueue.empty()) {
-                cout << tempQueue.front() << " ";
-                tempQueue.pop();
+            cout << endl;
+            for (const auto& entry : entryQueue) {
+                cout << "  " << entry.licensePlate 
+                     << " | Entry: " << formatTime(entry.entryTime);
+                if (entry.exitTime > 0) {
+                    cout << " | Exit: " << formatTime(entry.exitTime);
+                    double duration = difftime(entry.exitTime, entry.entryTime);
+                    int hours = (int)duration / 3600;
+                    int minutes = ((int)duration % 3600) / 60;
+                    cout << " (" << hours << "h " << minutes << "m)";
+                } else {
+                    cout << " | Exit: Still parked";
+                }
+                cout << endl;
             }
         }
-        cout << endl;
         
         // Display overflow waitlist
         cout << "Overflow Waitlist (" << overflowWaitlist.size() << " cars): ";
@@ -221,7 +286,11 @@ public:
         cout << "\nCar Details (currently parked):" << endl;
         for (const auto& car : carDetails) {
             cout << "  " << car.licensePlate << " - Floor " << (car.floorNumber + 1) 
-                 << ", Position " << (car.position + 1) << endl;
+                 << ", Position " << (car.position + 1);
+            if (car.entryTime > 0) {
+                cout << " | Entry: " << formatTime(car.entryTime);
+            }
+            cout << endl;
         }
         
         cout << "\n========================================\n" << endl;
@@ -245,9 +314,8 @@ int main() {
             cout << "2. Remove a car" << endl;
             cout << "3. Display parking lot status" << endl;
             cout << "4. Expand parking lot" << endl;
-            cout << "5. Park waiting cars (process entry queue)" << endl;
-            cout << "6. Exit" << endl;
-            cout << "Enter your choice (1-6): ";
+            cout << "5. Exit" << endl;
+            cout << "Enter your choice (1-5): ";
             
             if (!(cin >> choice)) {
                 cin.clear();
@@ -257,8 +325,8 @@ int main() {
             }
             cin.ignore(); // Clear input buffer
             
-            if (choice < 1 || choice > 6) {
-                cout << "ERROR: Choice must be between 1 and 6. Please try again." << endl;
+            if (choice < 1 || choice > 5) {
+                cout << "ERROR: Choice must be between 1 and 5. Please try again." << endl;
                 continue;
             }
             
@@ -305,10 +373,6 @@ int main() {
                     break;
                 }
                 case 5: {
-                    lot.parkCarsFromQueue();
-                    break;
-                }
-                case 6: {
                     cout << "Exiting... Thank you!" << endl;
                     return 0;
                 }
