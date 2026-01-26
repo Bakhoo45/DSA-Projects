@@ -39,7 +39,7 @@ private:
     list<string> overflowWaitlist; // Linked list for overflow
     vector<Car> carDetails;        // Dynamic array maintaining car details
     
-    // Helper to format time
+    // Format a time value into a human-readable string.
     string formatTime(time_t t) {
         if (t == 0) return "N/A";
         char buffer[80];
@@ -78,7 +78,7 @@ public:
         floors.push_back(stack<string>()); // Initialize first floor
     }
     
-    // Check if parking lot is completely full
+    // Check whether every floor has reached capacity.
     bool isParkingLotFull() {
         for (const auto& floor : floors) {
             if (floor.size() < maxCarsPerFloor) {
@@ -88,7 +88,7 @@ public:
         return true;
     }
     
-    // Find first available floor
+    // Locate the first floor with an open spot; return -1 if none.
     int findAvailableFloor() {
         for (int i = 0; i < floors.size(); i++) {
             if (floors[i].size() < maxCarsPerFloor) {
@@ -98,7 +98,7 @@ public:
         return -1; // No floor available
     }
     
-    // Add a car to the parking lot
+    // Log a car's arrival, park it if space exists, otherwise queue it in overflow.
     void addCar(string licensePlate) {
         time_t entryTime = time(nullptr);
         entryQueue.push_back(QueueEntry(licensePlate, entryTime, 0));
@@ -116,7 +116,7 @@ public:
         }
     }
     
-    // Remove a car from the parking lot
+    // Remove a specific car, log exit time, reshuffle stacks, and backfill from overflow.
     void removeCar(string licensePlate) {
         bool found = false;
         time_t exitTime = time(nullptr);
@@ -196,7 +196,7 @@ public:
         rebuildCarDetails();
     }
     
-    // Expand parking lot with new floor
+    // Add new empty floors and attempt to park waiting cars.
     void expandFloors(int newFloors = 1) {
         for (int i = 0; i < newFloors; i++) {
             floors.push_back(stack<string>());
@@ -220,7 +220,7 @@ public:
         }
     }
     
-    // Display parking lot status
+    // Print current occupancy, entry/exit log, overflow queue, and per-car details.
     void displayStatus() {
         cout << "\n========== PARKING LOT STATUS ==========" << endl;
         
