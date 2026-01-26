@@ -1,0 +1,14 @@
+# Compiled executables
+bookstore_test
+parking_test
+*.exe
+*.out
+a.out
+
+# Object files
+*.o
+*.obj
+
+# Temporary files
+*.tmp
+*.temp

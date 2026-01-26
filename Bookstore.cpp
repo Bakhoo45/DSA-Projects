@@ -45,31 +45,31 @@ private:
     }
     
     // Right rotation
-    AVLNode* rotateRight(AVLNode* y) {
-        AVLNode* x = y->left;
-        AVLNode* T2 = x->right;
+    AVLNode* rotateRight(AVLNode* oldRoot) {
+        AVLNode* newRoot = oldRoot->left;
+        AVLNode* subtree = newRoot->right;
         
-        x->right = y;
-        y->left = T2;
+        newRoot->right = oldRoot;
+        oldRoot->left = subtree;
         
-        updateHeight(y);
-        updateHeight(x);
+        updateHeight(oldRoot);
+        updateHeight(newRoot);
         
-        return x;
+        return newRoot;
     }
     
     // Left rotation
-    AVLNode* rotateLeft(AVLNode* x) {
-        AVLNode* y = x->right;
-        AVLNode* T2 = y->left;
+    AVLNode* rotateLeft(AVLNode* oldRoot) {
+        AVLNode* newRoot = oldRoot->right;
+        AVLNode* subtree = newRoot->left;
         
-        y->left = x;
-        x->right = T2;
+        newRoot->left = oldRoot;
+        oldRoot->right = subtree;
         
-        updateHeight(x);
-        updateHeight(y);
+        updateHeight(oldRoot);
+        updateHeight(newRoot);
         
-        return y;
+        return newRoot;
     }
     
     // Insert helper (recursive)
