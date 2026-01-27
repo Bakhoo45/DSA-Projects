@@ -77,43 +77,43 @@ Main class encapsulating all AVL tree operations for bookstore management.
 
 ---
 
-### `rotateRight(AVLNode* y) -> AVLNode*`
+### `rotateRight(AVLNode* oldRoot) -> AVLNode*`
 - **Purpose**: Perform right rotation to fix Left-Left imbalance
 - **Visualization**:
   ```
-       y                x
-      /                / \
-     x        -->     A   y
-    / \                  / \
-   A   B                B   C
+       oldRoot          newRoot
+      /                /     \
+   newRoot    -->     A    oldRoot
+    /   \                  /    \
+   A   subtree        subtree   C
   ```
 - **Logic**:
-  1. Save left child as x
-  2. Save x's right child as T2
-  3. Make x's right point to y
-  4. Make y's left point to T2
+  1. Save left child as newRoot
+  2. Save newRoot's right child as subtree
+  3. Make newRoot's right point to oldRoot
+  4. Make oldRoot's left point to subtree
   5. Update both heights
-  6. Return new root (x)
+  6. Return new root (newRoot)
 
 ---
 
-### `rotateLeft(AVLNode* x) -> AVLNode*`
+### `rotateLeft(AVLNode* oldRoot) -> AVLNode*`
 - **Purpose**: Perform left rotation to fix Right-Right imbalance
 - **Visualization**:
   ```
-    x                  y
-     \                / \
-      y      -->     x   C
-     / \            / \
-    B   C          A   B
+    oldRoot              newRoot
+       \                /       \
+      newRoot  -->  oldRoot      C
+      /   \         /    \
+     B   C        A      B
   ```
 - **Logic**:
-  1. Save right child as y
-  2. Save y's left child as T2
-  3. Make y's left point to x
-  4. Make x's right point to T2
+  1. Save right child as newRoot
+  2. Save newRoot's left child as subtree
+  3. Make newRoot's left point to oldRoot
+  4. Make oldRoot's right point to subtree
   5. Update both heights
-  6. Return new root (y)
+  6. Return new root (newRoot)
 
 ---
 
